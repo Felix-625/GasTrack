@@ -14,6 +14,9 @@ const notFound = require('./middleware/notFound');
 
 const app = express();
 
+// Trust reverse proxy headers from cloud platforms like Render
+app.set('trust proxy', 1);
+
 // 1. Security HTTP Headers
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' }, // Allows uploaded product images to be fetched by frontend
@@ -57,6 +60,19 @@ app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 // 6. Mount Central API Routes (/api)
 app.use('/api', apiRoutes);
+
+// Root route providing service info
+app.get('/', (req, res) => {
+  res.status(200).json({
+    status: 'online',
+    service: 'GasTrack LPG Store API',
+    version: '1.0.0',
+    endpoints: {
+      health: '/api/health',
+      products: '/api/products',
+    },
+  });
+});
 
 // 7. 404 Route Handler for undefined routes
 app.use(notFound);

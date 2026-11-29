@@ -124,25 +124,35 @@ function OrderCard({ order, onBuyAgain }) {
         )}
 
         <ul className="mt-4 divide-y divide-onyx/5">
-          {(order.items || []).map((item) => (
-            <li
-              key={item.id}
-              className="flex items-center justify-between gap-3 py-2 text-sm"
-            >
-              <span className="min-w-0 truncate text-onyx-600">
-                <span className="font-semibold text-onyx">{item.quantity}×</span>{' '}
-                {item.brand} {item.size}
-                {item.swap && (
-                  <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wide text-honey-700">
-                    swap
-                  </span>
-                )}
-              </span>
-              <span className="shrink-0 font-medium tabular-nums text-onyx">
-                {formatMoney(Number(item.unit_price) * item.quantity)}
-              </span>
-            </li>
-          ))}
+          {(order.items || []).map((item) => {
+            const lineTotal =
+              (Number(item.unit_price) +
+                (item.swap ? 0 : Number(item.deposit_price || 0))) *
+              item.quantity;
+            return (
+              <li
+                key={item.id}
+                className="flex items-center justify-between gap-3 py-2 text-sm"
+              >
+                <span className="min-w-0 truncate text-onyx-600">
+                  <span className="font-semibold text-onyx">{item.quantity}×</span>{' '}
+                  {item.brand} {item.size}
+                  {item.swap ? (
+                    <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wide text-honey-700">
+                      swap
+                    </span>
+                  ) : (
+                    <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate">
+                      new tank{Number(item.deposit_price) > 0 ? ` (+${formatMoney(item.deposit_price)} deposit)` : ''}
+                    </span>
+                  )}
+                </span>
+                <span className="shrink-0 font-medium tabular-nums text-onyx">
+                  {formatMoney(lineTotal)}
+                </span>
+              </li>
+            );
+          })}
         </ul>
 
         <div className="mt-3 grid gap-1.5 text-xs text-onyx-500">

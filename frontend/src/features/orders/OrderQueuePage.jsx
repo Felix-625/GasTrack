@@ -177,6 +177,31 @@ export function OrderQueuePage() {
     }
   }, [selectedCustomerId, customers, setValue]);
 
+  const watchedItems = watch('items') || [];
+  const watchedDeliveryFee = watch('delivery_fee') || 0;
+
+  const phoneOrderBreakdown = useMemo(() => {
+    let refillSubtotal = 0;
+    let depositTotal = 0;
+    for (const it of watchedItems) {
+      if (!it.product_id) continue;
+      const prod = products.find((p) => String(p.id) === String(it.product_id));
+      if (!prod) continue;
+      const qty = Math.max(1, Number(it.quantity || 1));
+      const refillPrice = Number(prod.price || 0);
+      const depositPrice = it.swap ? 0 : Number(prod.deposit_price || 0);
+      refillSubtotal += qty * refillPrice;
+      depositTotal += qty * depositPrice;
+    }
+    const fee = Math.max(0, Number(watchedDeliveryFee || 0));
+    return {
+      refillSubtotal,
+      depositTotal,
+      deliveryFee: fee,
+      grandTotal: refillSubtotal + depositTotal + fee,
+    };
+  }, [watchedItems, products, watchedDeliveryFee]);
+
   // 5. Mutations
   const confirmMutation = useMutation({
     mutationFn: ({ id, fee }) => orderApi.confirm(id, fee),
@@ -439,7 +464,13 @@ export function OrderQueuePage() {
                           className="inline-flex items-center gap-1 rounded bg-bone-100 px-2 py-0.5 text-[11px] font-medium text-onyx"
                         >
                           <strong>{it.quantity}x</strong> {it.brand} {it.size}
-                          {it.swap ? ' (Swap)' : ' (New)'}
+                          {it.swap ? (
+                            <span className="text-honey-700 font-semibold">(Swap)</span>
+                          ) : (
+                            <span className="text-slate font-semibold">
+                              (New +{formatMoney(it.deposit_price)} dep)
+                            </span>
+                          )}
                         </span>
                       ))}
                     </div>
@@ -722,7 +753,7 @@ export function OrderQueuePage() {
                   <option value="">-- Select Cylinder --</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.brand} {p.size} ({formatMoney(p.price)})
+                      {p.brand} {p.size} (Refill: {formatMoney(p.price)}{Number(p.deposit_price) > 0 ? ` | Deposit: ${formatMoney(p.deposit_price)}` : ''})
                     </option>
                   ))}
                 </select>
@@ -756,6 +787,28 @@ export function OrderQueuePage() {
                 )}
               </div>
             ))}
+          </div>
+
+          {/* Estimated Total Breakdown */}
+          <div className="rounded-[6px] border border-onyx/10 bg-bone-100/60 p-3 space-y-1 text-xs">
+            <div className="flex justify-between text-onyx-600">
+              <span>Refill Subtotal:</span>
+              <span className="font-semibold tabular-nums">{formatMoney(phoneOrderBreakdown.refillSubtotal)}</span>
+            </div>
+            {phoneOrderBreakdown.depositTotal > 0 && (
+              <div className="flex justify-between text-slate font-medium">
+                <span>Cylinder Deposit Fee (Non-swap):</span>
+                <span className="font-semibold tabular-nums">+{formatMoney(phoneOrderBreakdown.depositTotal)}</span>
+              </div>
+            )}
+            <div className="flex justify-between text-onyx-600">
+              <span>Delivery Fee:</span>
+              <span className="font-semibold tabular-nums">+{formatMoney(phoneOrderBreakdown.deliveryFee)}</span>
+            </div>
+            <div className="flex justify-between border-t border-onyx/10 pt-1.5 font-bold text-onyx text-sm">
+              <span>Estimated Order Total:</span>
+              <span className="font-heading text-base">{formatMoney(phoneOrderBreakdown.grandTotal)}</span>
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-3 border-t border-onyx/10">

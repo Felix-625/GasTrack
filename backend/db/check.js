@@ -10,6 +10,15 @@ async function checkDatabase() {
   console.log('========================================\n');
 
   try {
+    // Ensure swap_sales has swap and deposit_price columns
+    await pool.query(`
+      ALTER TABLE swap_sales
+      ADD COLUMN IF NOT EXISTS swap BOOLEAN NOT NULL DEFAULT true;
+
+      ALTER TABLE swap_sales
+      ADD COLUMN IF NOT EXISTS deposit_price NUMERIC(10, 2) NOT NULL DEFAULT 0.00 CHECK (deposit_price >= 0);
+    `);
+
     const tables = [
       'users',
       'customers',
@@ -52,17 +61,17 @@ async function checkDatabase() {
       });
     }
 
-    console.log('\nCurrent Cylinder Inventory:');
+    console.log('\nCurrent Cylinder Inventory & Deposit Rates:');
     console.log('----------------------------------------');
     const invRes = await pool.query(
-      `SELECT p.brand, p.size, i.full_qty, i.empty_qty, p.min_stock
+      `SELECT p.brand, p.size, p.price, p.deposit_price, i.full_qty, i.empty_qty, p.min_stock
        FROM products p
        LEFT JOIN inventory i ON p.id = i.product_id
        ORDER BY p.id ASC`
     );
     invRes.rows.forEach((p) => {
       console.log(
-        `  ${p.brand} ${p.size.padEnd(6)} | Full: ${String(p.full_qty).padStart(2)} | Empty: ${String(p.empty_qty).padStart(2)} | Min Stock: ${p.min_stock}`
+        `  ${p.brand} ${p.size.padEnd(6)} | Refill: ₱${Number(p.price).toFixed(2)} | Deposit: ₱${Number(p.deposit_price || 0).toFixed(2)} | Full: ${String(p.full_qty).padStart(2)} | Empty: ${String(p.empty_qty).padStart(2)}`
       );
     });
 

@@ -59,6 +59,7 @@ const swapSaleSchema = z.object({
     })
     .int('Quantity must be an integer')
     .positive('Quantity must be at least 1'),
+  swap: z.boolean().default(true),
 });
 
 export function SwapSalePage() {
@@ -121,6 +122,7 @@ export function SwapSalePage() {
     register,
     handleSubmit,
     watch,
+    setValue,
     reset,
     formState: { errors, isSubmitting },
   } = useForm({
@@ -129,37 +131,46 @@ export function SwapSalePage() {
       product_id: '',
       customer_id: '',
       quantity: 1,
+      swap: true,
     },
   });
 
   const selectedProductId = watch('product_id');
   const quantityValue = watch('quantity') || 1;
+  const swapValue = watch('swap') !== false;
 
   const chosenProduct = useMemo(() => {
     return inventory.find((p) => String(p.product_id) === String(selectedProductId));
   }, [inventory, selectedProductId]);
 
-  const unitPrice = chosenProduct ? Number(chosenProduct.price) : 0;
-  const computedTotal = unitPrice * Number(quantityValue || 0);
+  const unitRefillPrice = chosenProduct ? Number(chosenProduct.price) : 0;
+  const unitDepositPrice = chosenProduct ? Number(chosenProduct.deposit_price || 0) : 0;
+  const effectiveUnitPrice = swapValue ? unitRefillPrice : unitRefillPrice + unitDepositPrice;
+  const computedTotal = effectiveUnitPrice * Number(quantityValue || 0);
   const availableStock = chosenProduct ? Number(chosenProduct.full_qty) : 0;
   const isOutOfStock = chosenProduct && availableStock < Number(quantityValue || 0);
 
   // 5. Submit Swap Sale Mutation
   const saleMutation = useMutation({
     mutationFn: (payload) => swapApi.create(payload),
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['swap_sales'] });
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      toast.success('Swap sale completed! Full stock deducted and empty tank added.');
+      toast.success(
+        variables.swap
+          ? 'Swap sale completed! Full stock deducted and empty tank added to inventory.'
+          : 'New cylinder sale completed! Full stock deducted with deposit fee included.'
+      );
       reset({
         product_id: '',
         customer_id: '',
         quantity: 1,
+        swap: true,
       });
     },
     onError: (err) => {
-      toast.error(getApiErrorMessage(err, 'Failed to record swap sale.'));
+      toast.error(getApiErrorMessage(err, 'Failed to record cylinder sale.'));
     },
   });
 
@@ -168,6 +179,7 @@ export function SwapSalePage() {
       product_id: Number(values.product_id),
       quantity: Number(values.quantity),
       customer_id: values.customer_id ? Number(values.customer_id) : null,
+      swap: Boolean(values.swap),
     };
     saleMutation.mutate(payload);
   };
@@ -178,10 +190,10 @@ export function SwapSalePage() {
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="font-heading text-2xl font-bold tracking-wide text-onyx sm:text-3xl">
-            Walk-in Swap Sale (POS)
+            Walk-in Counter Sale (POS)
           </h1>
           <p className="text-xs text-onyx-600 sm:text-sm">
-            Record over-the-counter cylinder swaps: exchanges full cylinder for customer's empty tank.
+            Record over-the-counter sales: swap full cylinder for customer's empty tank, or sell a new cylinder package with deposit.
           </p>
         </div>
 
@@ -208,11 +220,55 @@ export function SwapSalePage() {
           <div className="flex items-center gap-2 border-b border-onyx/10 pb-3">
             <RefreshCcw className="h-4 w-4 text-fern" aria-hidden="true" />
             <h2 className="text-sm font-bold uppercase tracking-wider text-onyx">
-              New Swap Transaction
+              New Over-the-Counter Sale
             </h2>
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="mt-4 space-y-4">
+            {/* Swap vs New Cylinder Toggle Switch */}
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-onyx-700 mb-1.5">
+                Transaction Type <span className="text-rust">*</span>
+              </label>
+              <div className="grid grid-cols-2 gap-1 rounded-[8px] bg-bone-200/80 p-1 border border-onyx/10">
+                <button
+                  type="button"
+                  onClick={() => setValue('swap', true)}
+                  className={`flex flex-col items-center justify-center rounded-[6px] py-2 px-2.5 text-xs font-bold transition-all ${
+                    swapValue
+                      ? 'bg-white text-onyx shadow-xs ring-1 ring-onyx/10'
+                      : 'text-onyx-500 hover:text-onyx hover:bg-white/50'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <RefreshCcw className="h-3.5 w-3.5 text-fern" />
+                    <span>Cylinder Swap</span>
+                  </span>
+                  <span className="text-[10px] font-normal text-onyx-500 mt-0.5">
+                    Refill (With empty tank)
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setValue('swap', false)}
+                  className={`flex flex-col items-center justify-center rounded-[6px] py-2 px-2.5 text-xs font-bold transition-all ${
+                    !swapValue
+                      ? 'bg-white text-onyx shadow-xs ring-1 ring-onyx/10'
+                      : 'text-onyx-500 hover:text-onyx hover:bg-white/50'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Package className="h-3.5 w-3.5 text-slate" />
+                    <span>New Cylinder</span>
+                  </span>
+                  <span className="text-[10px] font-normal text-onyx-500 mt-0.5">
+                    Refill + Cylinder Deposit
+                  </span>
+                </button>
+              </div>
+            </div>
+
             {/* Cylinder Picker */}
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-onyx-700 mb-1">
@@ -229,7 +285,8 @@ export function SwapSalePage() {
                     value={prod.product_id}
                     disabled={Number(prod.full_qty) <= 0}
                   >
-                    {prod.brand} {prod.size} — {formatMoney(prod.price)} (
+                    {prod.brand} {prod.size} — Refill: {formatMoney(prod.price)}
+                    {Number(prod.deposit_price) > 0 ? ` | Deposit: ${formatMoney(prod.deposit_price)}` : ''} (
                     {prod.full_qty} full in stock)
                   </option>
                 ))}
@@ -240,6 +297,24 @@ export function SwapSalePage() {
                 </p>
               )}
             </div>
+
+            {/* Non-swap Deposit Notice */}
+            {!swapValue && chosenProduct && (
+              <div className="rounded-[6px] border border-slate/30 bg-slate/5 p-2.5 text-xs text-slate">
+                <div className="flex items-center justify-between font-bold">
+                  <span className="flex items-center gap-1.5">
+                    <Package className="h-3.5 w-3.5 text-slate" />
+                    <span>Cylinder Deposit Fee</span>
+                  </span>
+                  <span className="text-sm font-heading">
+                    {formatMoney(unitDepositPrice)} / unit
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] leading-4 text-onyx-600">
+                  Customer has no empty cylinder to return. Deposit fee is included and empty inventory is not increased.
+                </p>
+              </div>
+            )}
 
             {/* Customer Picker (Optional) */}
             <div>
@@ -282,11 +357,24 @@ export function SwapSalePage() {
             {/* Price Breakdown Box */}
             <div className="rounded-[6px] bg-bone-100 p-3 space-y-1.5 text-xs">
               <div className="flex justify-between text-onyx-600">
-                <span>Unit Swap Price:</span>
+                <span>Unit Refill Price:</span>
                 <span className="font-semibold text-onyx">
-                  {formatMoney(unitPrice)}
+                  {formatMoney(unitRefillPrice)}
                 </span>
               </div>
+              {!swapValue ? (
+                <div className="flex justify-between text-slate font-medium">
+                  <span>Cylinder Deposit Fee:</span>
+                  <span className="font-semibold tabular-nums">
+                    +{formatMoney(unitDepositPrice)} each
+                  </span>
+                </div>
+              ) : (
+                <div className="flex justify-between text-onyx-400 text-[11px]">
+                  <span>Cylinder Deposit Fee:</span>
+                  <span className="italic">Waived (Cylinder Swapped)</span>
+                </div>
+              )}
               <div className="flex justify-between text-onyx-600">
                 <span>Quantity:</span>
                 <span className="font-semibold text-onyx">{quantityValue}</span>
@@ -320,7 +408,11 @@ export function SwapSalePage() {
             >
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               <span>
-                {saleMutation.isPending ? 'Processing...' : 'Complete Swap Sale'}
+                {saleMutation.isPending
+                  ? 'Processing...'
+                  : swapValue
+                  ? 'Complete Swap Sale'
+                  : 'Complete New Cylinder Sale'}
               </span>
             </Button>
           </form>
@@ -336,7 +428,7 @@ export function SwapSalePage() {
               </div>
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-onyx-500">
-                  Total Swaps Revenue
+                  Total Counter Sales
                 </span>
                 <div className="font-heading text-2xl font-bold text-onyx">
                   {formatMoney(totalSalesDay)}
@@ -361,10 +453,10 @@ export function SwapSalePage() {
           <Card className="overflow-hidden">
             <div className="border-b border-onyx/10 p-3.5 bg-white flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-onyx">
-                Swap Transactions ({salesHistory.length})
+                Counter Transactions ({salesHistory.length})
               </h3>
               <span className="text-xs text-onyx-500">
-                {totalCylindersDay} cylinder(s) swapped
+                {totalCylindersDay} cylinder(s) sold
               </span>
             </div>
 
@@ -398,7 +490,20 @@ export function SwapSalePage() {
                           {formatDateTime(sale.created_at)}
                         </td>
                         <td className="px-4 py-2.5 font-semibold text-onyx">
-                          {sale.product_brand || sale.brand} {sale.product_size || sale.size}
+                          <div>
+                            {sale.product_brand || sale.brand} {sale.product_size || sale.size}
+                          </div>
+                          <div className="mt-0.5">
+                            {sale.swap !== false ? (
+                              <span className="inline-flex items-center rounded bg-honey/20 px-1.5 py-0.5 text-[10px] font-semibold text-onyx">
+                                Swap (Refill)
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center rounded bg-slate/15 px-1.5 py-0.5 text-[10px] font-semibold text-slate">
+                                New Tank (+Deposit)
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-4 py-2.5 text-onyx-700">
                           {sale.customer_name || 'Walk-in'}

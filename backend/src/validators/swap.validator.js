@@ -24,6 +24,7 @@ const createSwapSaleSchema = z.object({
     })
     .int('Quantity must be an integer')
     .positive('Quantity must be greater than zero'),
+  swap: z.boolean().default(true),
 });
 
 const getSwapSalesQuerySchema = z.object({

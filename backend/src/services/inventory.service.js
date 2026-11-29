@@ -15,6 +15,7 @@ const getInventory = async () => {
       p.brand,
       p.size,
       p.price,
+      COALESCE(p.deposit_price, 0) AS deposit_price,
       p.photo_url,
       p.is_listed,
       p.min_stock,

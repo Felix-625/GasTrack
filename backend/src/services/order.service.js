@@ -94,7 +94,7 @@ const createOrder = async (user, data) => {
 
     for (const item of orderItemsInput) {
       const prodRes = await client.query(
-        `SELECT p.id, p.brand, p.size, p.price, p.is_listed, COALESCE(i.full_qty, 0) AS full_qty
+        `SELECT p.id, p.brand, p.size, p.price, COALESCE(p.deposit_price, 0) AS deposit_price, p.is_listed, COALESCE(i.full_qty, 0) AS full_qty
          FROM products p
          LEFT JOIN inventory i ON p.id = i.product_id
          WHERE p.id = $1`,
@@ -117,8 +117,12 @@ const createOrder = async (user, data) => {
         );
       }
 
+      const isSwap = Boolean(item.swap);
       const unitPrice = parseFloat(product.price);
-      calculatedSubtotal += unitPrice * item.quantity;
+      // Non-swap orders charge the cylinder deposit fee based on brand
+      const depositPrice = isSwap ? 0 : parseFloat(product.deposit_price || 0);
+      const effectivePrice = unitPrice + depositPrice;
+      calculatedSubtotal += effectivePrice * item.quantity;
 
       validatedItems.push({
         product_id: product.id,
@@ -126,7 +130,8 @@ const createOrder = async (user, data) => {
         size: product.size,
         quantity: item.quantity,
         unit_price: unitPrice,
-        swap: Boolean(item.swap),
+        deposit_price: depositPrice,
+        swap: isSwap,
       });
     }
 
@@ -145,10 +150,10 @@ const createOrder = async (user, data) => {
     const createdItems = [];
     for (const item of validatedItems) {
       const itemRes = await client.query(
-        `INSERT INTO order_items (order_id, product_id, quantity, unit_price, swap)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING id, order_id, product_id, quantity, unit_price, swap`,
-        [order.id, item.product_id, item.quantity, item.unit_price, item.swap]
+        `INSERT INTO order_items (order_id, product_id, quantity, unit_price, deposit_price, swap)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id, order_id, product_id, quantity, unit_price, deposit_price, swap`,
+        [order.id, item.product_id, item.quantity, item.unit_price, item.deposit_price, item.swap]
       );
       createdItems.push({
         ...itemRes.rows[0],
@@ -209,6 +214,7 @@ const queryOrdersWithDetails = async (whereClause, params) => {
             'size', p.size,
             'quantity', oi.quantity,
             'unit_price', oi.unit_price,
+            'deposit_price', COALESCE(oi.deposit_price, 0),
             'swap', oi.swap
           )
         ) FILTER (WHERE oi.id IS NOT NULL),

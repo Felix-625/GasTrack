@@ -18,12 +18,13 @@ const getCart = async (userId) => {
       p.brand, 
       p.size, 
       p.price, 
+      COALESCE(p.deposit_price, 0) AS deposit_price,
       p.photo_url, 
       p.is_listed,
       c.quantity, 
       c.swap,
       (COALESCE(i.full_qty, 0) >= c.quantity) AS in_stock,
-      (c.quantity * p.price) AS subtotal
+      (c.quantity * (p.price + CASE WHEN c.swap THEN 0 ELSE COALESCE(p.deposit_price, 0) END)) AS subtotal
      FROM cart_items c
      JOIN products p ON c.product_id = p.id
      LEFT JOIN inventory i ON p.id = i.product_id
@@ -37,6 +38,17 @@ const getCart = async (userId) => {
     0
   );
 
+  const totalDeposit = result.rows.reduce(
+    (sum, item) =>
+      sum + (item.swap ? 0 : item.quantity * parseFloat(item.deposit_price || 0)),
+    0
+  );
+
+  const totalRefill = result.rows.reduce(
+    (sum, item) => sum + item.quantity * parseFloat(item.price || 0),
+    0
+  );
+
   const totalQuantity = result.rows.reduce(
     (sum, item) => sum + item.quantity,
     0
@@ -46,6 +58,8 @@ const getCart = async (userId) => {
     items: result.rows,
     item_count: totalQuantity,
     total_amount: parseFloat(totalAmount.toFixed(2)),
+    total_deposit: parseFloat(totalDeposit.toFixed(2)),
+    total_refill: parseFloat(totalRefill.toFixed(2)),
   };
 };
 

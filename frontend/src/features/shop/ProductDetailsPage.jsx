@@ -185,7 +185,10 @@ export function ProductDetailsPage() {
 
   if (!product) return null;
 
-  const lineTotal = Number(product.price) * quantity;
+  const refillPrice = Number(product.price || 0);
+  const depositFee = Number(product.deposit_price || 0);
+  const effectiveUnitPrice = refillPrice + (swap ? 0 : depositFee);
+  const lineTotal = effectiveUnitPrice * quantity;
   const adding = addToCart.isPending;
 
   return (
@@ -233,9 +236,21 @@ export function ProductDetailsPage() {
             {product.size} cylinder
           </h1>
 
-          <p className="mt-3 font-display text-3xl leading-none tracking-wide text-fern">
-            {formatMoney(product.price)}
-          </p>
+          <div className="mt-3 flex flex-wrap items-baseline gap-2">
+            <p className="font-display text-3xl leading-none tracking-wide text-fern">
+              {formatMoney(effectiveUnitPrice)}
+            </p>
+            {!swap && depositFee > 0 && (
+              <span className="text-xs font-medium text-onyx-600 bg-honey/15 border border-honey/30 rounded px-2 py-0.5">
+                Refill {formatMoney(refillPrice)} + Deposit {formatMoney(depositFee)}
+              </span>
+            )}
+            {swap && depositFee > 0 && (
+              <span className="text-xs font-medium text-onyx-400">
+                (Standard swap price)
+              </span>
+            )}
+          </div>
 
           <p className="mt-3 max-w-md text-sm leading-6 text-onyx-500">
             {product.brand} LPG cylinder, delivered by a GasTrack rider. Pay cash
@@ -312,10 +327,10 @@ export function ProductDetailsPage() {
                   <span className="block text-sm font-semibold text-onyx">
                     Swap an empty cylinder
                   </span>
-                  <span className="mt-0.5 block text-xs leading-5 text-onyx-400">
+                  <span className="mt-0.5 block text-xs leading-5 text-onyx-500">
                     {swap
-                      ? 'Return an empty tank to the rider when your full one arrives.'
-                      : 'No empty tank to return — you are buying a new cylinder.'}
+                      ? 'Return an empty tank to the rider upon delivery (Refill price only, no deposit).'
+                      : `No empty tank to return — buying new cylinder (includes ${formatMoney(depositFee)} tank deposit for ${product.brand}).`}
                   </span>
                 </span>
               </span>
@@ -357,6 +372,11 @@ export function ProductDetailsPage() {
                 <p className="font-display text-2xl tracking-wide text-onyx">
                   {formatMoney(lineTotal)}
                 </p>
+                {!swap && depositFee > 0 && (
+                  <p className="text-[10px] font-medium text-onyx-500">
+                    Includes {formatMoney(depositFee * quantity)} deposit
+                  </p>
+                )}
               </div>
             </div>
 

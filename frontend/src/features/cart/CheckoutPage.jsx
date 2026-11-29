@@ -139,24 +139,34 @@ export function CheckoutPage() {
             </div>
 
             <ul className="divide-y divide-onyx/5 py-2">
-              {(placed.items || []).map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-center justify-between gap-3 py-2.5 text-sm"
-                >
-                  <span className="text-onyx-600">
-                    {item.quantity} × {item.brand} {item.size}
-                    {item.swap && (
-                      <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wide text-honey-700">
-                        swap
-                      </span>
-                    )}
-                  </span>
-                  <span className="font-semibold tabular-nums text-onyx">
-                    {formatMoney(Number(item.unit_price) * item.quantity)}
-                  </span>
-                </li>
-              ))}
+              {(placed.items || []).map((item) => {
+                const linePrice =
+                  (Number(item.unit_price) +
+                    (item.swap ? 0 : Number(item.deposit_price || 0))) *
+                  item.quantity;
+                return (
+                  <li
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 py-2.5 text-sm"
+                  >
+                    <span className="text-onyx-600">
+                      {item.quantity} × {item.brand} {item.size}
+                      {item.swap ? (
+                        <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wide text-honey-700">
+                          swap
+                        </span>
+                      ) : (
+                        <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate">
+                          new tank (+deposit)
+                        </span>
+                      )}
+                    </span>
+                    <span className="font-semibold tabular-nums text-onyx">
+                      {formatMoney(linePrice)}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
 
             <div className="flex items-end justify-between border-t border-onyx/10 pt-4">
@@ -434,11 +444,22 @@ export function CheckoutPage() {
                       {item.brand} {item.size}
                     </span>
                     <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-onyx-400">
-                      {formatMoney(item.price)} each
-                      {item.swap && (
-                        <span className="font-semibold uppercase tracking-wide text-honey-700">
-                          swap
-                        </span>
+                      {item.swap ? (
+                        <>
+                          <span>{formatMoney(item.price)} each</span>
+                          <span className="rounded-[4px] bg-honey/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-onyx">
+                            Swap
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-semibold text-onyx">
+                            {formatMoney(Number(item.price) + Number(item.deposit_price || 0))} each
+                          </span>
+                          <span className="rounded-[4px] bg-slate/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate">
+                            New tank (+Deposit {formatMoney(item.deposit_price)})
+                          </span>
+                        </>
                       )}
                     </span>
                   </span>
@@ -451,11 +472,19 @@ export function CheckoutPage() {
 
             <div className="space-y-2.5 border-t border-onyx/5 p-4 sm:p-5">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-onyx-500">Subtotal</span>
+                <span className="text-onyx-500">Refill Subtotal</span>
                 <span className="font-semibold tabular-nums text-onyx">
-                  {formatMoney(cart.total_amount)}
+                  {formatMoney(cart.total_refill ?? cart.total_amount)}
                 </span>
               </div>
+              {Number(cart.total_deposit) > 0 && (
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-onyx-500">Cylinder Deposits</span>
+                  <span className="font-semibold tabular-nums text-onyx">
+                    +{formatMoney(cart.total_deposit)}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between text-sm">
                 <span className="text-onyx-500">Delivery fee</span>
                 <span className="text-xs font-medium text-onyx-400">

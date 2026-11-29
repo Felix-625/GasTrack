@@ -13,16 +13,17 @@ const ApiError = require('../utils/apiError');
  * @param {number} data.product_id
  * @param {number|null} data.customer_id
  * @param {number} data.quantity
+ * @param {boolean} [data.swap=true] - Whether customer traded in an empty cylinder
  * @param {number} data.recorded_by - User ID of staff or owner
  */
-const recordSwapSale = async ({ product_id, customer_id = null, quantity, recorded_by }) => {
+const recordSwapSale = async ({ product_id, customer_id = null, quantity, swap = true, recorded_by }) => {
   const client = await db.getClient();
   try {
     await client.query('BEGIN');
 
-    // 1. Fetch product and unit price
+    // 1. Fetch product, unit refill price, and brand-specific cylinder deposit price
     const prodRes = await client.query(
-      'SELECT id, brand, size, price FROM products WHERE id = $1',
+      'SELECT id, brand, size, price, COALESCE(deposit_price, 0) AS deposit_price FROM products WHERE id = $1',
       [product_id]
     );
     if (prodRes.rows.length === 0) {
@@ -30,7 +31,9 @@ const recordSwapSale = async ({ product_id, customer_id = null, quantity, record
     }
     const product = prodRes.rows[0];
     const unit_price = parseFloat(product.price);
-    const total = parseFloat((unit_price * quantity).toFixed(2));
+    const deposit_price = swap ? 0 : parseFloat(product.deposit_price || 0);
+    const effective_unit_price = unit_price + deposit_price;
+    const total = parseFloat((effective_unit_price * quantity).toFixed(2));
 
     // 2. Lock inventory row for update
     const invRes = await client.query(
@@ -48,7 +51,7 @@ const recordSwapSale = async ({ product_id, customer_id = null, quantity, record
     // 3. Business rule: Stock never goes below zero. Reject if quantity > full_qty
     if (inv.full_qty < quantity) {
       throw ApiError.badRequest(
-        `Insufficient stock for cylinder swap. Requested: ${quantity}, Available in stock: ${inv.full_qty}`
+        `Insufficient stock for cylinder sale. Requested: ${quantity}, Available in stock: ${inv.full_qty}`
       );
     }
 
@@ -65,22 +68,35 @@ const recordSwapSale = async ({ product_id, customer_id = null, quantity, record
       customerName = custRes.rows[0].full_name;
     }
 
-    // 5. Update inventory: decrease full_qty, increase empty_qty
-    const updatedInvRes = await client.query(
-      `UPDATE inventory
-       SET full_qty = full_qty - $1, empty_qty = empty_qty + $1
-       WHERE product_id = $2
-       RETURNING full_qty, empty_qty`,
-      [quantity, product_id]
-    );
+    // 5. Update inventory: decrease full_qty.
+    // If swap: customer returns an empty tank -> increment empty_qty.
+    // If not swap: customer bought new tank outright -> do NOT increment empty_qty.
+    let updatedInvRes;
+    if (swap) {
+      updatedInvRes = await client.query(
+        `UPDATE inventory
+         SET full_qty = full_qty - $1, empty_qty = empty_qty + $1
+         WHERE product_id = $2
+         RETURNING full_qty, empty_qty`,
+        [quantity, product_id]
+      );
+    } else {
+      updatedInvRes = await client.query(
+        `UPDATE inventory
+         SET full_qty = full_qty - $1
+         WHERE product_id = $2
+         RETURNING full_qty, empty_qty`,
+        [quantity, product_id]
+      );
+    }
     const updatedInventory = updatedInvRes.rows[0];
 
     // 6. Record swap sale
     const saleRes = await client.query(
-      `INSERT INTO swap_sales (product_id, customer_id, quantity, unit_price, total, recorded_by)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, product_id, customer_id, quantity, unit_price, total, recorded_by, created_at`,
-      [product_id, customer_id || null, quantity, unit_price, total, recorded_by]
+      `INSERT INTO swap_sales (product_id, customer_id, quantity, unit_price, deposit_price, swap, total, recorded_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, product_id, customer_id, quantity, unit_price, deposit_price, swap, total, recorded_by, created_at`,
+      [product_id, customer_id || null, quantity, unit_price, deposit_price, swap, total, recorded_by]
     );
     const sale = saleRes.rows[0];
 
@@ -120,6 +136,8 @@ const getSwapSales = async (date) => {
       COALESCE(c.full_name, 'Walk-in Customer') AS customer_name,
       s.quantity,
       s.unit_price,
+      COALESCE(s.deposit_price, 0) AS deposit_price,
+      COALESCE(s.swap, true) AS swap,
       s.total,
       s.recorded_by,
       u.username AS recorded_by_username,

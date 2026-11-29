@@ -18,6 +18,11 @@ const env = {
     secret: process.env.JWT_SECRET || 'super_secret_jwt_key_gastrack_2026_change_me',
     expiresIn: process.env.JWT_EXPIRES_IN || '15m',
   },
+  cloudinary: {
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME || 'es2vxv1s',
+    apiKey: process.env.CLOUDINARY_API_KEY || '298376797636623',
+    apiSecret: process.env.CLOUDINARY_API_SECRET || 'fyfT1I5kzeOdDcQyLKw902xIldY',
+  },
   corsOrigin: process.env.CORS_ORIGIN || '*',
 };
 

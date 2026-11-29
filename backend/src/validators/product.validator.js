@@ -41,6 +41,7 @@ const createProductSchema = z.object({
       return true;
     }, z.boolean())
     .default(true),
+  photo_url: z.string().trim().optional(),
 });
 
 const updateProductSchema = z.object({
@@ -76,6 +77,7 @@ const updateProductSchema = z.object({
       return undefined;
     }, z.boolean().optional())
     .optional(),
+  photo_url: z.string().trim().optional(),
 });
 
 const productIdParamSchema = z.object({

@@ -20,6 +20,10 @@ const MIGRATIONS_DIR = path.join(__dirname, 'migrations');
  * Ensures the target PostgreSQL database exists before attempting migrations.
  */
 async function ensureDatabaseExists() {
+  if (process.env.DATABASE_URL) {
+    // Managed cloud databases (Neon, Supabase, etc.) already exist
+    return;
+  }
   const targetDb = env.db.database;
 
   // Use the standard PostgreSQL maintenance database 'postgres' to check if targetDb exists

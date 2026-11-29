@@ -11,12 +11,15 @@
 import axios from 'axios';
 import { AUTH_TOKEN_KEY } from '../features/auth/authStorage';
 
-/** API base URL comes from frontend/.env -> VITE_API_URL. */
-export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+/** API base URL comes from frontend/.env -> VITE_API_URL. Ensures trailing /api */
+const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+export const API_URL = rawApiUrl.replace(/\/+$/, '').endsWith('/api')
+  ? rawApiUrl.replace(/\/+$/, '')
+  : `${rawApiUrl.replace(/\/+$/, '')}/api`;
 
 /**
  * Backend origin used for /uploads product photos.
- * "http://localhost:5000/api" -> "http://localhost:5000"
+ * "https://.../api" -> "https://..."
  */
 export const API_ORIGIN = API_URL.replace(/\/api\/?$/, '');
 

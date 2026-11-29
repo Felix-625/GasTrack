@@ -4,6 +4,7 @@
  */
 const db = require('../config/db');
 const ApiError = require('../utils/apiError');
+const { uploadToCloudinary, isCloudinaryConfigured } = require('../config/cloudinary');
 
 /**
  * Get all products.
@@ -120,7 +121,16 @@ const getProductById = async (id, role) => {
  */
 const createProduct = async (data, file) => {
   const { brand, size, price, deposit_price = 0, min_stock = 5, is_listed = true } = data;
-  const photo_url = file ? `/uploads/products/${file.filename}` : null;
+  
+  let photo_url = null;
+  if (file && file.buffer) {
+    if (isCloudinaryConfigured()) {
+      const uploadRes = await uploadToCloudinary(file.buffer);
+      photo_url = uploadRes.secure_url;
+    }
+  } else if (data.photo_url) {
+    photo_url = data.photo_url;
+  }
 
   // Check for duplicate brand and size
   const existing = await db.query(
@@ -188,7 +198,16 @@ const updateProduct = async (id, data, file) => {
   const deposit_price = data.deposit_price !== undefined ? data.deposit_price : current.deposit_price;
   const min_stock = data.min_stock !== undefined ? data.min_stock : current.min_stock;
   const is_listed = data.is_listed !== undefined ? data.is_listed : current.is_listed;
-  const photo_url = file ? `/uploads/products/${file.filename}` : current.photo_url;
+  
+  let photo_url = current.photo_url;
+  if (file && file.buffer) {
+    if (isCloudinaryConfigured()) {
+      const uploadRes = await uploadToCloudinary(file.buffer);
+      photo_url = uploadRes.secure_url;
+    }
+  } else if (data.photo_url !== undefined) {
+    photo_url = data.photo_url;
+  }
 
   // Check unique constraint violation if brand or size changed
   if (brand !== current.brand || size !== current.size) {

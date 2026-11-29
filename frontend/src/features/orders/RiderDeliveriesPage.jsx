@@ -382,8 +382,8 @@ export function RiderDeliveriesPage() {
                               Swap (Collect empty)
                             </span>
                           ) : (
-                            <span className="inline-flex items-center rounded bg-onyx/5 px-2 py-0.5 text-[11px] font-medium text-onyx-600">
-                              New tank purchase
+                            <span className="inline-flex items-center rounded bg-slate/15 px-2 py-0.5 text-[11px] font-semibold text-slate">
+                              New tank (No empty tank)
                             </span>
                           )}
                         </div>

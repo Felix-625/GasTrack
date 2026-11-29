@@ -34,8 +34,11 @@ import cartApi from '@/api/cart';
 import { formatMoney } from '@/utils/format';
 import { getApiErrorMessage } from '@/utils/errors';
 
-function CartRow({ item, onQuantityChange, onRemove, updating }) {
+function CartRow({ item, onQuantityChange, onSwapToggle, onRemove, updating }) {
   const unavailable = !item.in_stock || item.is_listed === false;
+  const unitRefill = Number(item.price || 0);
+  const unitDeposit = Number(item.deposit_price || 0);
+  const effectivePrice = item.swap ? unitRefill : unitRefill + unitDeposit;
 
   return (
     <Card className={`p-3 sm:p-4 ${unavailable ? 'border-rust/25' : ''}`}>
@@ -67,10 +70,24 @@ function CartRow({ item, onQuantityChange, onRemove, updating }) {
               </Link>
 
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                {item.swap && (
-                  <Badge variant="honey" size="sm">
-                    Swap
-                  </Badge>
+                {item.swap ? (
+                  <button
+                    type="button"
+                    onClick={() => onSwapToggle && onSwapToggle(item, false)}
+                    title="Click to switch to New Cylinder Package (No swap)"
+                    className="inline-flex items-center gap-1 rounded-[4px] bg-honey/20 border border-honey/40 px-2 py-0.5 text-[10px] font-semibold text-onyx hover:bg-honey/30 transition-colors"
+                  >
+                    <span>Swap (Refill only)</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onSwapToggle && onSwapToggle(item, true)}
+                    title="Click to switch to Cylinder Swap"
+                    className="inline-flex items-center gap-1 rounded-[4px] bg-slate/15 border border-slate/30 px-2 py-0.5 text-[10px] font-semibold text-slate hover:bg-slate/25 transition-colors"
+                  >
+                    <span>New Tank (+ Deposit {formatMoney(unitDeposit)})</span>
+                  </button>
                 )}
 
                 {unavailable && (
@@ -93,9 +110,20 @@ function CartRow({ item, onQuantityChange, onRemove, updating }) {
 
           <div className="mt-2.5 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="mb-1 text-[11px] text-onyx-400">
-                {formatMoney(item.price)} each
-              </p>
+              <div className="mb-1 text-[11px] text-onyx-600">
+                {item.swap ? (
+                  <span>{formatMoney(unitRefill)} each</span>
+                ) : (
+                  <span>
+                    <span className="font-semibold text-onyx">
+                      {formatMoney(effectivePrice)} each
+                    </span>
+                    <span className="block text-[10px] text-onyx-500">
+                      (Refill: {formatMoney(unitRefill)} + Deposit: {formatMoney(unitDeposit)})
+                    </span>
+                  </span>
+                )}
+              </div>
 
               <QuantityStepper
                 value={item.quantity}
@@ -129,14 +157,14 @@ export function CartPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ itemId, quantity }) =>
-      cartApi.updateItem(itemId, { quantity }),
+    mutationFn: ({ itemId, quantity, swap }) =>
+      cartApi.updateItem(itemId, { quantity, swap }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cart'] });
     },
     onError: (error) => {
       toast.error(
-        getApiErrorMessage(error, 'Could not update the quantity. Try again.')
+        getApiErrorMessage(error, 'Could not update your cart. Try again.')
       );
     },
   });
@@ -256,6 +284,9 @@ export function CartPage() {
                 onQuantityChange={(target, quantity) =>
                   updateMutation.mutate({ itemId: target.id, quantity })
                 }
+                onSwapToggle={(target, nextSwap) =>
+                  updateMutation.mutate({ itemId: target.id, swap: nextSwap })
+                }
                 onRemove={setRemoveTarget}
                 updating={
                   updateMutation.isPending &&
@@ -288,11 +319,20 @@ export function CartPage() {
 
               <div className="space-y-3 p-4 sm:p-5">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-onyx-500">Subtotal</span>
+                  <span className="text-onyx-500">Refill Subtotal</span>
                   <span className="font-semibold tabular-nums text-onyx">
-                    {formatMoney(cart.total_amount)}
+                    {formatMoney(cart.total_refill ?? cart.total_amount)}
                   </span>
                 </div>
+
+                {Number(cart.total_deposit) > 0 && (
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-onyx-500">Cylinder Deposits</span>
+                    <span className="font-semibold tabular-nums text-onyx">
+                      +{formatMoney(cart.total_deposit)}
+                    </span>
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-onyx-500">Delivery fee</span>

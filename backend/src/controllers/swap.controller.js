@@ -10,6 +10,7 @@ const createSwapSale = async (req, res, next) => {
       product_id: req.body.product_id,
       customer_id: req.body.customer_id,
       quantity: req.body.quantity,
+      swap: req.body.swap !== undefined ? req.body.swap : true,
       recorded_by: req.user.id,
     });
 

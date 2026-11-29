@@ -79,10 +79,10 @@ async function seedDatabase() {
     console.log('[Seed] Inserting products and inventory...');
     for (const p of seedData.products) {
       const prodRes = await client.query(
-        `INSERT INTO products (brand, size, price, min_stock, is_listed)
-         VALUES ($1, $2, $3, $4, true)
+        `INSERT INTO products (brand, size, price, deposit_price, min_stock, is_listed)
+         VALUES ($1, $2, $3, $4, $5, true)
          RETURNING id, brand, size`,
-        [p.brand, p.size, p.price, p.minStock]
+        [p.brand, p.size, p.price, p.depositPrice || 0, p.minStock]
       );
       const product = prodRes.rows[0];
 

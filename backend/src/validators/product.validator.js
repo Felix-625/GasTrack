@@ -21,6 +21,12 @@ const createProductSchema = z.object({
       invalid_type_error: 'Price must be a valid number',
     })
     .positive('Price must be greater than zero'),
+  deposit_price: z.coerce
+    .number({
+      invalid_type_error: 'Deposit price must be a valid number',
+    })
+    .min(0, 'Deposit price cannot be negative')
+    .default(0),
   min_stock: z.coerce
     .number({
       invalid_type_error: 'Minimum stock must be a valid number',
@@ -53,6 +59,10 @@ const updateProductSchema = z.object({
   price: z.coerce
     .number({ invalid_type_error: 'Price must be a valid number' })
     .positive('Price must be greater than zero')
+    .optional(),
+  deposit_price: z.coerce
+    .number({ invalid_type_error: 'Deposit price must be a valid number' })
+    .min(0, 'Deposit price cannot be negative')
     .optional(),
   min_stock: z.coerce
     .number({ invalid_type_error: 'Minimum stock must be a valid number' })

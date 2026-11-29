@@ -21,6 +21,7 @@ const getAllProducts = async (role) => {
         p.brand, 
         p.size, 
         p.price, 
+        p.deposit_price,
         p.photo_url, 
         p.is_listed, 
         p.min_stock, 
@@ -42,6 +43,7 @@ const getAllProducts = async (role) => {
       p.brand, 
       p.size, 
       p.price, 
+      p.deposit_price,
       p.photo_url, 
       (COALESCE(i.full_qty, 0) > 0) AS in_stock
      FROM products p
@@ -67,6 +69,7 @@ const getProductById = async (id, role) => {
         p.brand, 
         p.size, 
         p.price, 
+        p.deposit_price,
         p.photo_url, 
         p.is_listed, 
         p.min_stock, 
@@ -94,6 +97,7 @@ const getProductById = async (id, role) => {
       p.brand, 
       p.size, 
       p.price, 
+      p.deposit_price,
       p.photo_url, 
       (COALESCE(i.full_qty, 0) > 0) AS in_stock
      FROM products p
@@ -115,7 +119,7 @@ const getProductById = async (id, role) => {
  * @param {Object|null} file - Uploaded Multer file
  */
 const createProduct = async (data, file) => {
-  const { brand, size, price, min_stock = 5, is_listed = true } = data;
+  const { brand, size, price, deposit_price = 0, min_stock = 5, is_listed = true } = data;
   const photo_url = file ? `/uploads/products/${file.filename}` : null;
 
   // Check for duplicate brand and size
@@ -133,10 +137,10 @@ const createProduct = async (data, file) => {
 
     // Insert into products
     const productRes = await client.query(
-      `INSERT INTO products (brand, size, price, photo_url, is_listed, min_stock)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO products (brand, size, price, deposit_price, photo_url, is_listed, min_stock)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING *`,
-      [brand, size, price, photo_url, is_listed, min_stock]
+      [brand, size, price, deposit_price, photo_url, is_listed, min_stock]
     );
     const product = productRes.rows[0];
 
@@ -181,6 +185,7 @@ const updateProduct = async (id, data, file) => {
   const brand = data.brand !== undefined ? data.brand : current.brand;
   const size = data.size !== undefined ? data.size : current.size;
   const price = data.price !== undefined ? data.price : current.price;
+  const deposit_price = data.deposit_price !== undefined ? data.deposit_price : current.deposit_price;
   const min_stock = data.min_stock !== undefined ? data.min_stock : current.min_stock;
   const is_listed = data.is_listed !== undefined ? data.is_listed : current.is_listed;
   const photo_url = file ? `/uploads/products/${file.filename}` : current.photo_url;
@@ -198,10 +203,10 @@ const updateProduct = async (id, data, file) => {
 
   const updateRes = await db.query(
     `UPDATE products 
-     SET brand = $1, size = $2, price = $3, min_stock = $4, is_listed = $5, photo_url = $6
-     WHERE id = $7
+     SET brand = $1, size = $2, price = $3, deposit_price = $4, min_stock = $5, is_listed = $6, photo_url = $7
+     WHERE id = $8
      RETURNING *`,
-    [brand, size, price, min_stock, is_listed, photo_url, id]
+    [brand, size, price, deposit_price, min_stock, is_listed, photo_url, id]
   );
 
   return updateRes.rows[0];

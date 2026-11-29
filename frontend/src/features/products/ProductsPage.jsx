@@ -46,6 +46,12 @@ const productSchema = z.object({
       invalid_type_error: 'Price must be a number',
     })
     .positive('Price must be greater than zero'),
+  deposit_price: z.coerce
+    .number({
+      invalid_type_error: 'Deposit price must be a number',
+    })
+    .min(0, 'Deposit price cannot be negative')
+    .default(0),
   min_stock: z.coerce
     .number({
       required_error: 'Minimum stock is required',
@@ -90,6 +96,7 @@ export function ProductsPage() {
       brand: '',
       size: '',
       price: '',
+      deposit_price: 0,
       min_stock: 5,
       is_listed: true,
     },
@@ -104,6 +111,7 @@ export function ProductsPage() {
       formData.append('brand', data.brand);
       formData.append('size', data.size);
       formData.append('price', String(data.price));
+      formData.append('deposit_price', String(data.deposit_price ?? 0));
       formData.append('min_stock', String(data.min_stock));
       formData.append('is_listed', String(data.is_listed));
       if (photoFile) {
@@ -137,6 +145,7 @@ export function ProductsPage() {
       brand: '',
       size: '',
       price: '',
+      deposit_price: 0,
       min_stock: 5,
       is_listed: true,
     });
@@ -150,6 +159,7 @@ export function ProductsPage() {
       brand: prod.brand,
       size: prod.size,
       price: prod.price,
+      deposit_price: prod.deposit_price ?? 0,
       min_stock: prod.min_stock ?? 5,
       is_listed: prod.is_listed !== false,
     });
@@ -257,7 +267,8 @@ export function ProductsPage() {
                 <tr>
                   <th className="px-4 py-3">Photo</th>
                   <th className="px-4 py-3">Brand & Size</th>
-                  <th className="px-4 py-3">Price</th>
+                  <th className="px-4 py-3">Refill Price</th>
+                  <th className="px-4 py-3">Deposit Fee</th>
                   <th className="px-4 py-3 text-center">Safety Min</th>
                   <th className="px-4 py-3 text-center">Shop Visibility</th>
                   <th className="px-4 py-3 text-right">Actions</th>
@@ -285,6 +296,10 @@ export function ProductsPage() {
 
                     <td className="px-4 py-2.5 font-bold text-onyx">
                       {formatMoney(p.price)}
+                    </td>
+
+                    <td className="px-4 py-2.5 font-medium text-onyx-600">
+                      {formatMoney(p.deposit_price || 0)}
                     </td>
 
                     <td className="px-4 py-2.5 text-center text-onyx-600 font-medium">
@@ -359,7 +374,7 @@ export function ProductsPage() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-onyx-700 mb-1">
-                Retail Price (PHP) <span className="text-rust">*</span>
+                Refill Price (PHP) <span className="text-rust">*</span>
               </label>
               <Input
                 type="number"
@@ -367,10 +382,26 @@ export function ProductsPage() {
                 min="1"
                 {...register('price')}
                 error={errors.price?.message}
-                placeholder="e.g. 980.00"
+                placeholder="e.g. 1335.00"
               />
             </div>
 
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-onyx-700 mb-1">
+                Cylinder Deposit (PHP) <span className="text-rust">*</span>
+              </label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                {...register('deposit_price')}
+                error={errors.deposit_price?.message}
+                placeholder="e.g. 1400.00"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-onyx-700 mb-1">
                 Min Stock Alert Level <span className="text-rust">*</span>
